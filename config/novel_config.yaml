@@ -5,6 +5,9 @@ model:
   torch_dtype: "bfloat16"
   device_map: "auto"
   trust_remote_code: true
+  enable_thinking: false
+  use_torch_compile: true
+  torch_compile_mode: "max-autotune"
 
 generation:
   default_temperature: 0.75

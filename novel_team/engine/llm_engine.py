@@ -3,6 +3,7 @@ LLM引擎: 负责加载本地模型并提供统一的文本生成接口
 """
 
 import os
+import re
 import yaml
 import torch
 from typing import List, Dict, Optional, Union
@@ -13,6 +14,7 @@ class LLMEngine:
     """
     封装本地大语言模型的加载与推理。
     支持通过 chat_template 进行多轮对话生成。
+    可选 torch.compile 加速。
     """
 
     def __init__(self, config_path: Optional[str] = None):
@@ -21,6 +23,9 @@ class LLMEngine:
         self.torch_dtype = getattr(torch, self.config["model"].get("torch_dtype", "bfloat16"))
         self.device_map = self.config["model"].get("device_map", "auto")
         self.trust_remote_code = self.config["model"].get("trust_remote_code", True)
+        self.enable_thinking = self.config["model"].get("enable_thinking", False)
+        self.use_compile = self.config["model"].get("use_torch_compile", False)
+        self.compile_mode = self.config["model"].get("torch_compile_mode", "max-autotune")
 
         self.tokenizer: Optional[AutoTokenizer] = None
         self.model: Optional[AutoModelForCausalLM] = None
@@ -51,6 +56,12 @@ class LLMEngine:
             trust_remote_code=self.trust_remote_code,
         )
         self.model.eval()
+
+        if self.use_compile:
+            print(f"[LLMEngine] 启用 torch.compile (mode={self.compile_mode})...")
+            self.model = torch.compile(self.model, mode=self.compile_mode)
+            print("[LLMEngine] torch.compile 编译完成（首次生成可能较慢）。")
+
         print("[LLMEngine] 模型加载完成!")
 
     def generate(
@@ -71,12 +82,19 @@ class LLMEngine:
         top_p = top_p if top_p is not None else gen_cfg.get("default_top_p", 0.9)
         do_sample = do_sample if do_sample is not None else gen_cfg.get("default_do_sample", True)
 
-        # 应用 chat template
-        prompt = self.tokenizer.apply_chat_template(
-            messages,
-            tokenize=False,
-            add_generation_prompt=True,
-        )
+        # 应用 chat template，关闭 thinking 模式（Qwen3.5 支持）
+        apply_kwargs = {
+            "tokenize": False,
+            "add_generation_prompt": True,
+        }
+        if not self.enable_thinking:
+            try:
+                apply_kwargs["enable_thinking"] = False
+            except TypeError:
+                # 若 tokenizer 不支持该参数则回退
+                pass
+
+        prompt = self.tokenizer.apply_chat_template(messages, **apply_kwargs)
 
         inputs = self.tokenizer(prompt, return_tensors="pt", padding=True).to(self.model.device)
 
@@ -96,19 +114,44 @@ class LLMEngine:
         new_tokens = outputs[0][input_len:]
         response = self.tokenizer.decode(new_tokens, skip_special_tokens=True)
         response = response.strip()
-        # 过滤模型自带的 thinking / reasoning 内容（如 <think>...</think>）
+        # 兜底过滤：移除残留的 thinking 内容
         response = self._strip_think_tags(response)
         return response
 
     @staticmethod
     def _strip_think_tags(text: str) -> str:
-        """移除 <think>...</think> 及其内部内容。"""
-        import re
-        # 处理可能嵌套或不完整的标签
+        """移除模型推理思考内容（<think>...</think> 或 Thinking Process... 等）。"""
+        # 策略1：如果存在 </think>，取其后内容
+        think_end = text.find("</think>")
+        if think_end != -1:
+            text = text[think_end + len("</think>"):].strip()
+            return text
+
+        # 策略2：标准 <think>...</think>
         text = re.sub(r"<think>.*?</think>", "", text, flags=re.DOTALL)
-        # 清理残留标签
-        text = re.sub(r"</?think>", "", text)
-        return text.strip()
+
+        # 策略3：文本以 "Thinking Process:" 或 "Analysis:" 等分析性标题开头
+        lines = text.splitlines()
+        start_idx = 0
+        in_thinking = False
+        for i, line in enumerate(lines):
+            stripped = line.strip()
+            if not stripped:
+                continue
+            # 检测到思考过程开始标记
+            if re.match(r"^(Thinking Process|Analysis|分析过程|思考过程)[：:]", stripped, re.IGNORECASE):
+                in_thinking = True
+                continue
+            if in_thinking:
+                # 遇到第一个看起来是叙事正文的行（以中文字符开头且长度足够）
+                has_chinese = bool(re.search(r"[\u4e00-\u9fff]", stripped))
+                is_list_item = bool(re.match(r"^(\d+[.、]\s+|[-*]\s+|#+\s+)", stripped))
+                is_short = len(stripped) < 20
+                if has_chinese and not is_list_item and not is_short:
+                    start_idx = i
+                    break
+        text = "\n".join(lines[start_idx:]).strip()
+        return text
 
     def chat(
         self,
