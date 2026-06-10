@@ -1,0 +1,46 @@
+# Novel-Team 全局配置
+
+model:
+  path: "/ssddata2/data/hjiangaz/richie/.cache/models/LLM-Research/Qwen3.5-9B"
+  torch_dtype: "bfloat16"
+  device_map: "auto"
+  trust_remote_code: true
+
+generation:
+  default_temperature: 0.75
+  default_top_p: 0.9
+  default_max_new_tokens: 6000
+  default_do_sample: true
+
+novel:
+  title: "星辰归途"
+  genre: "科幻冒险"
+  target_chapters: 3
+  words_per_chapter: 4000
+  language: "中文"
+
+agents:
+  architect:
+    name: "故事架构师"
+    temperature: 0.8
+    max_tokens: 4000
+  plot_designer:
+    name: "情节设计师"
+    temperature: 0.8
+    max_tokens: 4000
+  writer:
+    name: "主笔作者"
+    temperature: 0.85
+    max_tokens: 7000
+  editor:
+    name: "文风编辑"
+    temperature: 0.6
+    max_tokens: 7000
+  continuity_checker:
+    name: "逻辑审查员"
+    temperature: 0.4
+    max_tokens: 4000
+  dialogue_specialist:
+    name: "对话专家"
+    temperature: 0.7
+    max_tokens: 6000
