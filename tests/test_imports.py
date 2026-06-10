@@ -1,0 +1,40 @@
+"""
+基础导入测试：确保所有模块可以正常导入（不需要加载模型）
+"""
+
+
+def test_import_llm_engine():
+    from novel_team.engine.llm_engine import LLMEngine
+    assert LLMEngine is not None
+
+
+def test_import_orchestrator():
+    from novel_team.engine.team_orchestrator import TeamOrchestrator
+    assert TeamOrchestrator is not None
+
+
+def test_import_agents():
+    from novel_team.agents import (
+        BaseAgent,
+        StoryArchitect,
+        PlotDesigner,
+        LeadWriter,
+        StyleEditor,
+        ContinuityChecker,
+        DialogueSpecialist,
+    )
+    assert all([
+        BaseAgent,
+        StoryArchitect,
+        PlotDesigner,
+        LeadWriter,
+        StyleEditor,
+        ContinuityChecker,
+        DialogueSpecialist,
+    ])
+
+
+def test_import_prompts():
+    from novel_team.prompts.templates import AgentPrompts
+    assert hasattr(AgentPrompts, "ARCHITECT")
+    assert hasattr(AgentPrompts, "LEAD_WRITER")

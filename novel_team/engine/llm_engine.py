@@ -95,7 +95,20 @@ class LLMEngine:
         input_len = inputs.input_ids.shape[1]
         new_tokens = outputs[0][input_len:]
         response = self.tokenizer.decode(new_tokens, skip_special_tokens=True)
-        return response.strip()
+        response = response.strip()
+        # 过滤模型自带的 thinking / reasoning 内容（如 <think>...</think>）
+        response = self._strip_think_tags(response)
+        return response
+
+    @staticmethod
+    def _strip_think_tags(text: str) -> str:
+        """移除 <think>...</think> 及其内部内容。"""
+        import re
+        # 处理可能嵌套或不完整的标签
+        text = re.sub(r"<think>.*?</think>", "", text, flags=re.DOTALL)
+        # 清理残留标签
+        text = re.sub(r"</?think>", "", text)
+        return text.strip()
 
     def chat(
         self,
