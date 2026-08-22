@@ -11,7 +11,7 @@ import os
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from novel_team.engine.llm_engine import LLMEngine
+from novel_team.engine.llm_factory import build_llm
 from novel_team.agents import LeadWriter, PlotDesigner
 
 
@@ -19,7 +19,7 @@ def main():
     print("🧪 Novel-Team 单章快速测试")
     print("-" * 50)
 
-    llm = LLMEngine()
+    llm = build_llm()
 
     # 快速设定
     story_blueprint = """

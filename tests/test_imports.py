@@ -8,6 +8,17 @@ def test_import_llm_engine():
     assert LLMEngine is not None
 
 
+def test_import_api_llm():
+    from novel_team.engine.api_llm import APILLM
+    assert APILLM is not None
+
+
+def test_import_factory():
+    from novel_team.engine.llm_factory import LLMFactory, build_llm
+    assert LLMFactory is not None
+    assert build_llm is not None
+
+
 def test_import_orchestrator():
     from novel_team.engine.team_orchestrator import TeamOrchestrator
     assert TeamOrchestrator is not None

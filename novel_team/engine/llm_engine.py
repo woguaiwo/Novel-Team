@@ -1,44 +1,47 @@
 """
-LLM引擎: 负责加载本地模型并提供统一的文本生成接口
+LLM 引擎（本地模型后端）: 基于 transformers 加载本地模型并提供统一的文本生成接口。
+
+注意：torch / transformers 采用延迟导入，仅在使用本地后端时才会加载，
+因此纯 API 模式下无需安装这些重型依赖。
 """
 
-import os
-import re
-import yaml
-import torch
-from typing import List, Dict, Optional, Union
-from transformers import AutoTokenizer, AutoModelForCausalLM
+from typing import Dict, List, Optional
+
+from novel_team.engine.base_llm import BaseLLM
+from novel_team.utils.config import load_config
 
 
-class LLMEngine:
+class LLMEngine(BaseLLM):
     """
     封装本地大语言模型的加载与推理。
     支持通过 chat_template 进行多轮对话生成。
     可选 torch.compile 加速。
     """
 
-    def __init__(self, config_path: Optional[str] = None):
-        self.config = self._load_config(config_path)
-        self.model_path = self.config["model"]["path"]
-        self.torch_dtype = getattr(torch, self.config["model"].get("torch_dtype", "bfloat16"))
-        self.device_map = self.config["model"].get("device_map", "auto")
-        self.trust_remote_code = self.config["model"].get("trust_remote_code", True)
-        self.enable_thinking = self.config["model"].get("enable_thinking", False)
-        self.use_compile = self.config["model"].get("use_torch_compile", False)
-        self.compile_mode = self.config["model"].get("torch_compile_mode", "max-autotune")
+    def __init__(self, config_path: Optional[str] = None, config: Optional[dict] = None):
+        self.config = config if config is not None else self._load_config(config_path)
 
-        self.tokenizer: Optional[AutoTokenizer] = None
-        self.model: Optional[AutoModelForCausalLM] = None
+        model_cfg = self.config.get("model", {})
+        self.model_path = model_cfg["path"]
+        self.torch_dtype_str = model_cfg.get("torch_dtype", "bfloat16")
+        self.device_map = model_cfg.get("device_map", "auto")
+        self.trust_remote_code = model_cfg.get("trust_remote_code", True)
+        self.enable_thinking = model_cfg.get("enable_thinking", False)
+        self.use_compile = model_cfg.get("use_torch_compile", False)
+        self.compile_mode = model_cfg.get("torch_compile_mode", "max-autotune")
+
+        self.tokenizer = None
+        self.model = None
         self._load_model()
 
     def _load_config(self, config_path: Optional[str]) -> dict:
-        if config_path is None:
-            base_dir = os.path.dirname(os.path.dirname(os.path.dirname(__file__)))
-            config_path = os.path.join(base_dir, "config", "novel_config.yaml")
-        with open(config_path, "r", encoding="utf-8") as f:
-            return yaml.safe_load(f)
+        return load_config(config_path)
 
     def _load_model(self):
+        # 延迟导入，避免纯 API 模式加载 torch/transformers
+        import torch
+        from transformers import AutoTokenizer, AutoModelForCausalLM
+
         print(f"[LLMEngine] 正在加载 Tokenizer: {self.model_path}")
         self.tokenizer = AutoTokenizer.from_pretrained(
             self.model_path,
@@ -48,10 +51,11 @@ class LLMEngine:
         if self.tokenizer.pad_token is None:
             self.tokenizer.pad_token = self.tokenizer.eos_token
 
-        print(f"[LLMEngine] 正在加载模型 (dtype={self.torch_dtype}, device_map={self.device_map})...")
+        torch_dtype = getattr(torch, self.torch_dtype_str)
+        print(f"[LLMEngine] 正在加载模型 (dtype={self.torch_dtype_str}, device_map={self.device_map})...")
         self.model = AutoModelForCausalLM.from_pretrained(
             self.model_path,
-            dtype=self.torch_dtype,
+            dtype=torch_dtype,
             device_map=self.device_map,
             trust_remote_code=self.trust_remote_code,
         )
@@ -76,6 +80,8 @@ class LLMEngine:
         基于消息列表生成文本。
         messages 格式: [{"role": "system"|"user"|"assistant", "content": "..."}, ...]
         """
+        import torch
+
         gen_cfg = self.config.get("generation", {})
         max_new_tokens = max_new_tokens or gen_cfg.get("default_max_new_tokens", 2048)
         temperature = temperature if temperature is not None else gen_cfg.get("default_temperature", 0.7)
@@ -88,13 +94,14 @@ class LLMEngine:
             "add_generation_prompt": True,
         }
         if not self.enable_thinking:
-            try:
-                apply_kwargs["enable_thinking"] = False
-            except TypeError:
-                # 若 tokenizer 不支持该参数则回退
-                pass
+            apply_kwargs["enable_thinking"] = False
 
-        prompt = self.tokenizer.apply_chat_template(messages, **apply_kwargs)
+        try:
+            prompt = self.tokenizer.apply_chat_template(messages, **apply_kwargs)
+        except TypeError:
+            # 若 tokenizer 不支持 enable_thinking 参数则回退
+            apply_kwargs.pop("enable_thinking", None)
+            prompt = self.tokenizer.apply_chat_template(messages, **apply_kwargs)
 
         inputs = self.tokenizer(prompt, return_tensors="pt", padding=True).to(self.model.device)
 
@@ -115,60 +122,4 @@ class LLMEngine:
         response = self.tokenizer.decode(new_tokens, skip_special_tokens=True)
         response = response.strip()
         # 兜底过滤：移除残留的 thinking 内容
-        response = self._strip_think_tags(response)
-        return response
-
-    @staticmethod
-    def _strip_think_tags(text: str) -> str:
-        """移除模型推理思考内容（<think>...</think> 或 Thinking Process... 等）。"""
-        # 策略1：如果存在 </think>，取其后内容
-        think_end = text.find("</think>")
-        if think_end != -1:
-            text = text[think_end + len("</think>"):].strip()
-            return text
-
-        # 策略2：标准 <think>...</think>
-        text = re.sub(r"<think>.*?</think>", "", text, flags=re.DOTALL)
-
-        # 策略3：文本以 "Thinking Process:" 或 "Analysis:" 等分析性标题开头
-        lines = text.splitlines()
-        start_idx = 0
-        in_thinking = False
-        for i, line in enumerate(lines):
-            stripped = line.strip()
-            if not stripped:
-                continue
-            # 检测到思考过程开始标记
-            if re.match(r"^(Thinking Process|Analysis|分析过程|思考过程)[：:]", stripped, re.IGNORECASE):
-                in_thinking = True
-                continue
-            if in_thinking:
-                # 遇到第一个看起来是叙事正文的行（以中文字符开头且长度足够）
-                has_chinese = bool(re.search(r"[\u4e00-\u9fff]", stripped))
-                is_list_item = bool(re.match(r"^(\d+[.、]\s+|[-*]\s+|#+\s+)", stripped))
-                is_short = len(stripped) < 20
-                if has_chinese and not is_list_item and not is_short:
-                    start_idx = i
-                    break
-        text = "\n".join(lines[start_idx:]).strip()
-        return text
-
-    def chat(
-        self,
-        system_prompt: str,
-        user_prompt: str,
-        max_new_tokens: Optional[int] = None,
-        temperature: Optional[float] = None,
-        top_p: Optional[float] = None,
-    ) -> str:
-        """简化接口: system + user 直接生成 assistant 回复。"""
-        messages = []
-        if system_prompt:
-            messages.append({"role": "system", "content": system_prompt})
-        messages.append({"role": "user", "content": user_prompt})
-        return self.generate(
-            messages,
-            max_new_tokens=max_new_tokens,
-            temperature=temperature,
-            top_p=top_p,
-        )
+        return self.strip_think_tags(response)

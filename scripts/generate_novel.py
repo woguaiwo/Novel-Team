@@ -26,6 +26,19 @@ def main():
     parser.add_argument("--output", type=str, default="output", help="输出目录")
     parser.add_argument("--config", type=str, default=None, help="配置文件路径")
     parser.add_argument(
+        "--backend",
+        type=str,
+        default=None,
+        choices=["local", "api"],
+        help="覆盖默认后端（local=本地模型，api=OpenAI兼容接口）",
+    )
+    parser.add_argument(
+        "--api-model",
+        type=str,
+        default=None,
+        help="覆盖 API 模型 ID（例如 qwen3.7-flash）",
+    )
+    parser.add_argument(
         "--extra",
         type=str,
         default="",
@@ -54,9 +67,14 @@ def main():
     print(f"   题材: {args.genre}")
     print(f"   章节数: {args.chapters}")
     print(f"   每章字数: ~{args.words}")
+    print(f"   后端: {args.backend or '配置默认'}")
     print("-" * 50)
 
-    orchestrator = TeamOrchestrator(config_path=args.config)
+    orchestrator = TeamOrchestrator(
+        config_path=args.config,
+        default_backend=args.backend,
+        api_model=args.api_model,
+    )
 
     chapters = orchestrator.write_novel(
         title=args.title,

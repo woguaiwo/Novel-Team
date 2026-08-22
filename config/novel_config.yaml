@@ -1,11 +1,29 @@
 # Novel-Team 全局配置
 
+# ---------------------------------------------------------------------------
+# 后端选择：支持 "local"（本地模型）与 "api"（OpenAI 兼容接口）。
+# 每个智能体可在 agents.<角色>.backend 上单独覆盖，实现细粒度切换。
+# 敏感信息（api_key 等）请写入 config/secrets.yaml（已被 gitignore，勿提交）。
+# ---------------------------------------------------------------------------
+backend:
+  default: "api"          # 默认后端: local / api
+  api:
+    base_url: "https://api.tokenriver.cn"   # API 域名（不含 /v1/chat/completions）
+    # api_key 请填入 config/secrets.yaml 的 backend.api.api_key
+    model: "qwen3.7-flash"
+    timeout: 300          # 单次请求超时（秒），长文生成建议放大
+    enable_thinking: true # 思考模式（CoT）：默认开启，提升输出质量（思考内容不会写入正文）
+    # extra_params: {}    # 可选：透传给 API 的额外请求参数
+
+# ---------------------------------------------------------------------------
+# 本地模型配置（仅 backend=local 时生效）
+# ---------------------------------------------------------------------------
 model:
   path: "/ssddata2/data/hjiangaz/richie/.cache/models/LLM-Research/Qwen3.5-9B"
   torch_dtype: "bfloat16"
   device_map: "auto"
   trust_remote_code: true
-  enable_thinking: false
+  enable_thinking: true
   use_torch_compile: true
   torch_compile_mode: "max-autotune"
 
@@ -25,6 +43,8 @@ novel:
 agents:
   architect:
     name: "故事架构师"
+    # backend: "api"          # 可选：覆盖 backend.default
+    # model: "qwen3.7-flash"  # 可选：覆盖 API 模型（仅 backend=api 生效）
     temperature: 0.8
     max_tokens: 4000
   plot_designer:

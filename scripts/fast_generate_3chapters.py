@@ -4,18 +4,31 @@
 流程精简：故事架构师 -> 主笔作者 × 3，跳过其他所有中间环节
 """
 
+import argparse
 import sys
 import os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from novel_team.engine.llm_engine import LLMEngine
+from novel_team.engine.llm_factory import build_llm
 
 
 def main():
+    parser = argparse.ArgumentParser(description="快速生成 3 章小说（极速版）")
+    parser.add_argument(
+        "--backend",
+        type=str,
+        default=None,
+        choices=["local", "api"],
+        help="覆盖默认后端（local=本地模型，api=OpenAI兼容接口）",
+    )
+    parser.add_argument("--api-model", type=str, default=None, help="覆盖 API 模型 ID")
+    args = parser.parse_args()
+
     print("🚀 快速模式启动：故事架构师 + 主笔作者直接出稿")
+    print(f"   后端: {args.backend or '配置默认'}")
     print("-" * 50)
 
-    llm = LLMEngine()
+    llm = build_llm(backend=args.backend, model=args.api_model)
 
     title = "星辰归途"
     genre = "科幻冒险"

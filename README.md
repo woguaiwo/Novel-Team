@@ -35,18 +35,60 @@ micromamba activate novelteam
 pip install -r requirements.txt
 ```
 
-### 2. 配置模型路径
+### 2. 配置后端（本地模型 / OpenAI 兼容 API）
 
-编辑 `config/novel_config.yaml`，将 `model.path` 指向你的本地模型目录：
+Novel-Team 同时支持两类后端，并可在**细粒度**上随意切换：
+
+| 后端 | 说明 | 依赖 |
+|------|------|------|
+| `local` | 本地 transformers 模型 | 需安装 torch / transformers |
+| `api` | OpenAI 兼容接口（如 tokenriver 等中转服务） | 仅需 requests |
+
+敏感信息（`api_key` 等）单独放在 `config/secrets.yaml`（已被 `.gitignore` 忽略，不会提交到版本库）。
+先复制模板并填入真实值：
+
+```bash
+cp config/secrets.example.yaml config/secrets.yaml
+# 然后编辑 config/secrets.yaml 填入你的 API Key
+```
+
+`config/secrets.yaml` 结构：
 
 ```yaml
-model:
+backend:
+  api:
+    api_key: "tr_YOUR_API_KEY_HERE"
+```
+
+编辑 `config/novel_config.yaml`（不含任何密钥）：
+
+```yaml
+backend:
+  default: "api"                            # 全局默认后端：local / api
+  api:
+    base_url: "https://api.tokenriver.cn"   # API 域名（不含 /v1/chat/completions）
+    model: "qwen3.7-flash"                  # 模型 ID
+    enable_thinking: true                   # 思考模式（CoT）默认开启，思考内容不会写入正文
+
+model:                                      # 仅 backend=local 时生效
   path: "/path/to/your/local/Qwen3.5-9B"
   torch_dtype: "bfloat16"
   device_map: "auto"
 ```
 
-> 本项目默认使用 **Qwen3.5-9B** 模型进行演示，兼容任何支持 `transformers` 的生成式大模型。
+**细粒度切换**：每个智能体都可以单独指定后端与模型（不填则继承 `backend.default`）：
+
+```yaml
+agents:
+  architect:
+    backend: "local"          # 架构师用本地模型
+  writer:
+    backend: "api"            # 主笔作者用云端 API
+    model: "qwen3.7-flash"    # 覆盖模型 ID
+```
+
+> 也可通过命令行临时覆盖：`--backend local|api`、`--api-model <模型ID>`。
+> 纯 API 模式下无需安装 torch / transformers（本地依赖已延迟导入）。
 
 ### 3. 生成小说
 
@@ -121,6 +163,10 @@ Novel-Team/
 
 | 配置项 | 说明 | 默认值 |
 |--------|------|--------|
+| `backend.default` | 默认后端 | `"api"`（可选 `local`） |
+| `backend.api.base_url` | API 域名 | `"https://api.tokenriver.cn"` |
+| `backend.api.model` | API 模型 ID | `"qwen3.7-flash"` |
+| `backend.api.enable_thinking` | 是否开启思考模式 | `false` |
 | `model.path` | 本地模型路径 | `"/ssddata2/.../Qwen3.5-9B"` |
 | `model.torch_dtype` | 推理精度 | `bfloat16` |
 | `model.device_map` | 设备分配 | `auto` (多卡自动分配) |

@@ -4,18 +4,19 @@
 
 from abc import ABC, abstractmethod
 from typing import Optional
-from novel_team.engine.llm_engine import LLMEngine
+from novel_team.engine.base_llm import BaseLLM
 
 
 class BaseAgent(ABC):
     """
     所有创作智能体的抽象基类。
     每个子类需实现 `run` 方法，定义其具体的创作/审查任务。
+    依赖注入任意的 BaseLLM 后端（本地模型或 OpenAI 兼容 API）。
     """
 
     def __init__(
         self,
-        llm: LLMEngine,
+        llm: BaseLLM,
         name: str,
         system_prompt: str,
         temperature: float = 0.7,

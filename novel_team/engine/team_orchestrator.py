@@ -3,9 +3,9 @@
 """
 
 import os
-import yaml
 from typing import List, Dict, Optional
-from novel_team.engine.llm_engine import LLMEngine
+from novel_team.engine.llm_factory import LLMFactory
+from novel_team.utils.config import load_config
 from novel_team.agents import (
     StoryArchitect,
     PlotDesigner,
@@ -30,34 +30,47 @@ class TeamOrchestrator:
          f. 若审查不通过，反馈修改；否则定稿
     """
 
-    def __init__(self, config_path: Optional[str] = None):
+    def __init__(
+        self,
+        config_path: Optional[str] = None,
+        default_backend: Optional[str] = None,
+        api_model: Optional[str] = None,
+    ):
         self.config = self._load_config(config_path)
-        self.llm = LLMEngine(config_path)
+        self.factory = LLMFactory(self.config, default_backend=default_backend)
+        self.llm = self.factory.get(model=api_model)
 
         # 初始化各智能体
         agent_cfg = self.config.get("agents", {})
+
+        def _agent_llm(name: str):
+            """根据该角色配置决定后端与模型，实现细粒度切换。"""
+            cfg = agent_cfg.get(name, {}) or {}
+            model = api_model if api_model else cfg.get("model")
+            return self.factory.get(backend=cfg.get("backend"), model=model)
+
         self.architect = StoryArchitect(
-            self.llm,
+            _agent_llm("architect"),
             **{k: v for k, v in agent_cfg.get("architect", {}).items() if k in ("temperature", "max_tokens")}
         )
         self.plot_designer = PlotDesigner(
-            self.llm,
+            _agent_llm("plot_designer"),
             **{k: v for k, v in agent_cfg.get("plot_designer", {}).items() if k in ("temperature", "max_tokens")}
         )
         self.writer = LeadWriter(
-            self.llm,
+            _agent_llm("writer"),
             **{k: v for k, v in agent_cfg.get("writer", {}).items() if k in ("temperature", "max_tokens")}
         )
         self.editor = StyleEditor(
-            self.llm,
+            _agent_llm("editor"),
             **{k: v for k, v in agent_cfg.get("editor", {}).items() if k in ("temperature", "max_tokens")}
         )
         self.continuity_checker = ContinuityChecker(
-            self.llm,
+            _agent_llm("continuity_checker"),
             **{k: v for k, v in agent_cfg.get("continuity_checker", {}).items() if k in ("temperature", "max_tokens")}
         )
         self.dialogue_specialist = DialogueSpecialist(
-            self.llm,
+            _agent_llm("dialogue_specialist"),
             **{k: v for k, v in agent_cfg.get("dialogue_specialist", {}).items() if k in ("temperature", "max_tokens")}
         )
 
@@ -66,11 +79,7 @@ class TeamOrchestrator:
         self.chapters: List[Dict[str, str]] = []
 
     def _load_config(self, config_path: Optional[str]) -> dict:
-        if config_path is None:
-            base_dir = os.path.dirname(os.path.dirname(os.path.dirname(__file__)))
-            config_path = os.path.join(base_dir, "config", "novel_config.yaml")
-        with open(config_path, "r", encoding="utf-8") as f:
-            return yaml.safe_load(f)
+        return load_config(config_path)
 
     def create_blueprint(
         self,
