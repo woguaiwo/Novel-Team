@@ -30,7 +30,8 @@ model:
 generation:
   default_temperature: 0.75
   default_top_p: 0.9
-  default_max_new_tokens: 6000
+  # CoT 思考 token 会计入 max_tokens 预算，因此默认值已相应调大
+  default_max_new_tokens: 12000
   default_do_sample: true
 
 novel:
@@ -40,30 +41,31 @@ novel:
   words_per_chapter: 4000
   language: "中文"
 
+# max_tokens 已为 CoT 思考模式调大：正文角色约 1.6 万，构思/审查角色约 0.8 万
 agents:
   architect:
     name: "故事架构师"
     # backend: "api"          # 可选：覆盖 backend.default
     # model: "qwen3.7-flash"  # 可选：覆盖 API 模型（仅 backend=api 生效）
     temperature: 0.8
-    max_tokens: 4000
+    max_tokens: 8000
   plot_designer:
     name: "情节设计师"
     temperature: 0.8
-    max_tokens: 4000
+    max_tokens: 8000
   writer:
     name: "主笔作者"
     temperature: 0.85
-    max_tokens: 7000
+    max_tokens: 16000
   editor:
     name: "文风编辑"
     temperature: 0.6
-    max_tokens: 7000
+    max_tokens: 16000
   continuity_checker:
     name: "逻辑审查员"
     temperature: 0.4
-    max_tokens: 4000
+    max_tokens: 8000
   dialogue_specialist:
     name: "对话专家"
     temperature: 0.7
-    max_tokens: 6000
+    max_tokens: 16000

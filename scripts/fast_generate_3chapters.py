@@ -49,7 +49,7 @@ def main():
     blueprint = llm.chat(
         system_prompt="你是一位高效的故事架构师，擅长用极简语言构建小说骨架。",
         user_prompt=architect_prompt,
-        max_new_tokens=3000,
+        max_new_tokens=8000,
         temperature=0.8,
     )
     print("[故事架构师] 大纲完成。\n")
@@ -83,7 +83,7 @@ def main():
         chapter = llm.chat(
             system_prompt="你是一位才华横溢的主笔小说家，擅长将情节转化为沉浸式叙事长文。直接输出正文，不要分析。",
             user_prompt=writer_prompt,
-            max_new_tokens=6500,
+            max_new_tokens=16000,
             temperature=0.85,
         )
         chapter_texts.append(chapter)

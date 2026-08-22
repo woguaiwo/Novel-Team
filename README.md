@@ -171,7 +171,7 @@ Novel-Team/
 | `model.torch_dtype` | 推理精度 | `bfloat16` |
 | `model.device_map` | 设备分配 | `auto` (多卡自动分配) |
 | `generation.default_temperature` | 默认采样温度 | `0.75` |
-| `agents.writer.max_tokens` | 主笔作者最大生成长度 | `7000` |
+| `agents.writer.max_tokens` | 主笔作者最大生成长度（含 CoT 思考预算） | `16000` |
 | `agents.writer.temperature` | 主笔作者创意度 | `0.85` |
 
 ## 🧠 扩展与定制
