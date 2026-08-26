@@ -22,14 +22,16 @@ backend:
 # ---------------------------------------------------------------------------
 teams:
   design:
-    # 设计团队：提纲 / 世界观 / 逻辑 / 素材
-    members: [architect, plot_designer]
+    # 设计团队：群聊讨论 → 流水线 → 完整故事大纲
+    members: [character_designer, world_designer, story_designer, outline_orchestrator, plot_designer]
   writing:
     # 写作团队：写作 / 润色 / 篇幅 / 语气 / 描述方式
     members: [writer, editor, dialogue_specialist]
   audit:
     # 审计团队：审查产品 / 构思 / 语言 / 篇幅
     members: [continuity_checker]
+  discussion:
+    max_rounds: 3          # 设计团队群聊最大轮数（大纲编排师决定是否提前收敛）
   max_design_iterations: 3   # 回滚到设计团队的最大次数
   max_writing_iterations: 3   # 回滚到写作团队的最大次数
 
@@ -59,18 +61,30 @@ novel:
   words_per_chapter: 4000
   language: "中文"
 
-# max_tokens 已为 CoT 思考模式调大：正文角色约 1.6 万，构思/审查角色约 0.8 万
+# max_tokens 已为 CoT 思考模式调大
 agents:
-  architect:
-    name: "故事架构师"
-    # backend: "api"          # 可选：覆盖 backend.default
-    # model: "qwen3.7-flash"  # 可选：覆盖 API 模型（仅 backend=api 生效）
+  # ---- 设计团队 ----
+  character_designer:
+    name: "角色设计师"
     temperature: 0.8
-    max_tokens: 8000
+    max_tokens: 6000
+  world_designer:
+    name: "世界设计师"
+    temperature: 0.8
+    max_tokens: 6000
+  story_designer:
+    name: "故事设计师"
+    temperature: 0.8
+    max_tokens: 6000
+  outline_orchestrator:
+    name: "大纲编排师"
+    temperature: 0.7
+    max_tokens: 16000
   plot_designer:
     name: "情节设计师"
     temperature: 0.8
     max_tokens: 8000
+  # ---- 写作团队 ----
   writer:
     name: "主笔作者"
     temperature: 0.85
@@ -79,11 +93,17 @@ agents:
     name: "文风编辑"
     temperature: 0.6
     max_tokens: 16000
-  continuity_checker:
-    name: "逻辑审查员"
-    temperature: 0.4
-    max_tokens: 8000
   dialogue_specialist:
     name: "对话专家"
     temperature: 0.7
     max_tokens: 16000
+  # ---- 审计团队 ----
+  continuity_checker:
+    name: "逻辑审查员"
+    temperature: 0.4
+    max_tokens: 8000
+  # ---- 保留（旧架构兼容）----
+  architect:
+    name: "故事架构师"
+    temperature: 0.8
+    max_tokens: 8000

@@ -23,6 +23,10 @@ from novel_team.agents import (
     StyleEditor,
     ContinuityChecker,
     DialogueSpecialist,
+    CharacterDesigner,
+    WorldDesigner,
+    StoryDesigner,
+    OutlineOrchestrator,
 )
 from novel_team.teams import AuditTeam, DesignTeam, WritingTeam
 
@@ -35,11 +39,21 @@ AGENT_REGISTRY = {
     "editor": StyleEditor,
     "dialogue_specialist": DialogueSpecialist,
     "continuity_checker": ContinuityChecker,
+    "character_designer": CharacterDesigner,
+    "world_designer": WorldDesigner,
+    "story_designer": StoryDesigner,
+    "outline_orchestrator": OutlineOrchestrator,
 }
 
 # 各团队的默认成员（config 未指定时使用）。新增角色时在此与 config 中同步。
 DEFAULT_TEAM_MEMBERS = {
-    "design": ["architect", "plot_designer"],
+    "design": [
+        "character_designer",
+        "world_designer",
+        "story_designer",
+        "outline_orchestrator",
+        "plot_designer",
+    ],
     "writing": ["writer", "editor", "dialogue_specialist"],
     "audit": ["continuity_checker"],
 }
@@ -80,7 +94,11 @@ class TeamOrchestrator:
             return AGENT_REGISTRY[role](_agent_llm(role), **kwargs)
 
         def _build_team(team_name: str):
-            team = _TEAM_CLASSES[team_name](team_name)
+            if team_name == "design":
+                max_rounds = int(self.config.get("teams", {}).get("discussion", {}).get("max_rounds", 3))
+                team = DesignTeam(team_name, max_discussion_rounds=max_rounds)
+            else:
+                team = _TEAM_CLASSES[team_name](team_name)
             member_list = teams_cfg.get(team_name, {}).get("members") or DEFAULT_TEAM_MEMBERS[team_name]
             for role in member_list:
                 team.add_member(role, _build_agent(role))
@@ -104,14 +122,16 @@ class TeamOrchestrator:
         chapters: int,
         words_per_chapter: int,
         extra_requirements: str = "",
+        user_input_fn=None,
     ) -> str:
-        """第一步：由设计团队生成顶层设计。"""
+        """第一步：由设计团队群聊讨论 + 流水线，产出完整故事大纲。"""
         self.blueprint = self.design_team.design_novel(
             title=title,
             genre=genre,
             chapters=chapters,
             words_per_chapter=words_per_chapter,
             extra_requirements=extra_requirements,
+            user_input_fn=user_input_fn,
         )
         return self.blueprint
 
@@ -155,11 +175,12 @@ class TeamOrchestrator:
         words_per_chapter: int = 4000,
         extra_requirements: str = "",
         output_dir: str = "output",
+        user_input_fn=None,
     ) -> List[Dict]:
         """完整小说创作入口。"""
         os.makedirs(output_dir, exist_ok=True)
 
-        # 1. 设计团队：顶层设计
+        # 1. 设计团队：群聊讨论 + 流水线 → 完整故事大纲
         if not self.blueprint:
             self.create_blueprint(
                 title=title,
@@ -167,10 +188,19 @@ class TeamOrchestrator:
                 chapters=num_chapters,
                 words_per_chapter=words_per_chapter,
                 extra_requirements=extra_requirements,
+                user_input_fn=user_input_fn,
             )
-            with open(os.path.join(output_dir, "00_顶层设计.md"), "w", encoding="utf-8") as f:
-                f.write(f"# 《{title}》顶层设计\n\n")
+            with open(os.path.join(output_dir, "00_故事大纲.md"), "w", encoding="utf-8") as f:
+                f.write(f"# 《{title}》故事大纲\n\n")
                 f.write(self.blueprint)
+
+            chat = self.design_team.last_chat
+            if chat:
+                transcript = self.design_team._render_chat(chat["history"])
+                with open(os.path.join(output_dir, "00_讨论记录.md"), "w", encoding="utf-8") as f:
+                    f.write(f"# 《{title}》设计团队群聊记录\n\n")
+                    f.write(f"> 共 {chat['rounds']} 轮，收敛={'是' if chat['converged'] else '否'}\n\n")
+                    f.write(transcript)
 
         # 2. 逐章：三团队协作循环
         for i in range(1, num_chapters + 1):

@@ -14,6 +14,11 @@ import os
 # 将项目根目录加入路径
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+# Windows GBK 控制台兜底：强制 UTF-8 输出，避免 emoji 报错
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+
 from novel_team.engine.team_orchestrator import TeamOrchestrator
 
 
@@ -44,6 +49,11 @@ def main():
         default="",
         help="额外创作要求，例如：主角是女性；包含时间旅行元素；风格偏向硬科幻等。",
     )
+    parser.add_argument(
+        "--interactive",
+        action="store_true",
+        help="设计团队群聊期间允许你在每轮之间插入发言（交互式）",
+    )
 
     args = parser.parse_args()
 
@@ -62,6 +72,10 @@ def main():
         api_model=args.api_model,
     )
 
+    def _user_input_fn(round_no: int):
+        msg = input(f"\n[第 {round_no} 轮讨论结束] 你想插入什么意见？（直接回车跳过）: ").strip()
+        return msg or None
+
     chapters = orchestrator.write_novel(
         title=args.title,
         genre=args.genre,
@@ -69,6 +83,7 @@ def main():
         words_per_chapter=args.words,
         extra_requirements=args.extra,
         output_dir=args.output,
+        user_input_fn=_user_input_fn if args.interactive else None,
     )
 
     # 最终合并

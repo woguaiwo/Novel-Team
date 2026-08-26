@@ -37,6 +37,21 @@ def test_import_cycle():
     assert run_team_cycle is not None
 
 
+def test_import_design_agents():
+    from novel_team.agents import (
+        CharacterDesigner,
+        WorldDesigner,
+        StoryDesigner,
+        OutlineOrchestrator,
+    )
+    assert all([CharacterDesigner, WorldDesigner, StoryDesigner, OutlineOrchestrator])
+
+
+def test_import_group_chat():
+    from novel_team.teams.group_chat import GroupChat
+    assert GroupChat is not None
+
+
 def test_import_orchestrator():
     from novel_team.engine.team_orchestrator import TeamOrchestrator
     assert TeamOrchestrator is not None
