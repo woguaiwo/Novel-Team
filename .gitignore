@@ -36,8 +36,8 @@ env/
 # Jupyter Notebook
 .ipynb_checkpoints
 
-# Output (保留目录但忽略内容)
-output/*.md
+# Output (保留目录但忽略内容，含子目录)
+output/*
 !output/.gitkeep
 
 # Model cache
