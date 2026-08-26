@@ -44,21 +44,6 @@ def main():
         default="",
         help="额外创作要求，例如：主角是女性；包含时间旅行元素；风格偏向硬科幻等。",
     )
-    parser.add_argument(
-        "--skip-editor",
-        action="store_true",
-        help="跳过文风编辑步骤（加速生成）",
-    )
-    parser.add_argument(
-        "--skip-dialogue",
-        action="store_true",
-        help="跳过对话优化步骤（加速生成）",
-    )
-    parser.add_argument(
-        "--skip-check",
-        action="store_true",
-        help="跳过逻辑审查步骤（加速生成）",
-    )
 
     args = parser.parse_args()
 
@@ -68,6 +53,7 @@ def main():
     print(f"   章节数: {args.chapters}")
     print(f"   每章字数: ~{args.words}")
     print(f"   后端: {args.backend or '配置默认'}")
+    print("   团队: 设计团队 → 写作团队 → 审计团队（含回滚派发）")
     print("-" * 50)
 
     orchestrator = TeamOrchestrator(

@@ -7,18 +7,20 @@
 
 ## ✨ 核心理念
 
-Novel-Team 模拟真实的人类创作团队，将小说创作拆解为多个专业环节，每个环节由一个**专门的 AI 智能体**负责：
+Novel-Team 模拟真实的人类创作团队，将小说创作拆分为 **设计 / 写作 / 审计** 三支专业团队，
+每支团队由多个**智能体职工角色**组成：
 
-| 智能体 | 职责 | 创作阶段 |
-|--------|------|---------|
-| 🏛️ **故事架构师** | 世界观、人物设定、分章大纲 | 前期 |
-| 🎭 **情节设计师** | 单章场景分解、冲突设计 | 前期 |
-| ✍️ **主笔作者** | 撰写完整章节正文 (~4000字) | 中期 |
-| 🖌️ **文风编辑** | 润色语言、提升文学质感 | 后期 |
-| 🗣️ **对话专家** | 优化对白个性化与潜台词 | 后期 |
-| 🔍 **逻辑审查员** | 检查设定一致性与情节合理性 | 质检 |
+| 团队 | 职责 | 成员（示例，可扩展） |
+|------|------|---------------------|
+| 🏛️ **设计团队** | 提纲、世界观、逻辑、收集素材 | 故事架构师、情节设计师 |
+| ✍️ **写作团队** | 写作、语言润色、篇幅控制、语气、描述方式 | 主笔作者、文风编辑、对话专家 |
+| 🔍 **审计团队** | 审查产品、审查构思、审查语言、篇幅 | 逻辑审查员 |
 
-通过流水线协作，智能体们不仅能分工产出内容，还能**互相反馈、迭代优化**，最终形成连贯、有深度的小说作品。
+三团队按「设计 → 写作 → 审计」流水线协作，审计团队可把作品**回滚**：
+- 回滚到**写作团队** → 修改后重新交给审计团队；
+- 回滚到**设计团队** → 重新走一遍 设计 → 写作 → 审计。
+
+通过相互反馈、迭代优化，最终形成连贯、有深度的小说作品。
 
 ## 🚀 快速开始
 
@@ -109,10 +111,10 @@ python scripts/generate_novel.py \
 
 ```
 output/
-├── 00_顶层设计.md
-├── 第01章_细纲.md
-├── 第01章_正文.md
-├── 第01章_审查报告.md
+├── 00_顶层设计.md          # 设计团队
+├── 第01章_细纲.md          # 设计团队
+├── 第01章_正文.md          # 写作团队
+├── 第01章_审计报告.md      # 审计团队
 ├── 第02章_...
 ├── 第03章_...
 └── 全文合并.md
@@ -142,11 +144,21 @@ Novel-Team/
 │   │   ├── continuity_checker.py  # 逻辑审查员
 │   │   └── dialogue_specialist.py # 对话专家
 │   ├── engine/
-│   │   ├── llm_engine.py          # LLM 加载与推理封装
-│   │   └── team_orchestrator.py   # 团队协作流水线
+│   │   ├── llm_engine.py          # 本地后端（transformers）
+│   │   ├── api_llm.py             # OpenAI 兼容 API 后端
+│   │   ├── llm_factory.py         # 后端工厂（细粒度切换）
+│   │   ├── cycle.py               # 三团队协作循环（含回滚派发）
+│   │   └── team_orchestrator.py   # 团队编排
+│   ├── teams/
+│   │   ├── base_team.py           # 团队基类（职工角色容器）
+│   │   ├── design_team.py         # 设计团队
+│   │   ├── writing_team.py        # 写作团队
+│   │   ├── audit_team.py          # 审计团队
+│   │   └── verdicts.py            # 审计判定与回滚决策
 │   ├── prompts/
 │   │   └── templates.py           # 系统提示词模板
 │   └── utils/
+│       ├── config.py              # 集中式配置加载（合并 secrets）
 │       └── text_utils.py          # 文本处理工具
 ├── scripts/
 │   ├── generate_novel.py          # 小说生成主脚本
@@ -166,7 +178,12 @@ Novel-Team/
 | `backend.default` | 默认后端 | `"api"`（可选 `local`） |
 | `backend.api.base_url` | API 域名 | `"https://api.tokenriver.cn"` |
 | `backend.api.model` | API 模型 ID | `"qwen3.7-flash"` |
-| `backend.api.enable_thinking` | 是否开启思考模式 | `false` |
+| `backend.api.enable_thinking` | 是否开启思考模式（CoT） | `true` |
+| `teams.design.members` | 设计团队成员 | `[architect, plot_designer]` |
+| `teams.writing.members` | 写作团队成员 | `[writer, editor, dialogue_specialist]` |
+| `teams.audit.members` | 审计团队成员 | `[continuity_checker]` |
+| `teams.max_design_iterations` | 回滚到设计团队的最大次数 | `3` |
+| `teams.max_writing_iterations` | 回滚到写作团队的最大次数 | `3` |
 | `model.path` | 本地模型路径 | `"/ssddata2/.../Qwen3.5-9B"` |
 | `model.torch_dtype` | 推理精度 | `bfloat16` |
 | `model.device_map` | 设备分配 | `auto` (多卡自动分配) |
@@ -176,11 +193,13 @@ Novel-Team/
 
 ## 🧠 扩展与定制
 
-### 添加新角色
+### 添加新角色（加入某支团队）
 
 1. 在 `novel_team/prompts/templates.py` 中定义系统提示词。
 2. 在 `novel_team/agents/` 中继承 `BaseAgent` 实现新角色。
-3. 在 `novel_team/engine/team_orchestrator.py` 中注册并编排进流水线。
+3. 在 `novel_team/engine/team_orchestrator.py` 的 `AGENT_REGISTRY` 中注册角色名。
+4. 在 `config/novel_config.yaml` 的 `teams.<团队>.members` 中加入该角色名；
+   并按需在对应团队（`design_team.py` / `writing_team.py` / `audit_team.py`）的编排方法中接入其 `run()`。
 
 ### 更换模型
 

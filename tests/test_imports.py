@@ -19,6 +19,24 @@ def test_import_factory():
     assert build_llm is not None
 
 
+def test_import_teams():
+    from novel_team.teams import (
+        AuditTeam,
+        DesignTeam,
+        Team,
+        Verdict,
+        WritingTeam,
+        combine_verdicts,
+        parse_verdict,
+    )
+    assert all([Team, DesignTeam, WritingTeam, AuditTeam, Verdict, combine_verdicts, parse_verdict])
+
+
+def test_import_cycle():
+    from novel_team.engine.cycle import run_team_cycle
+    assert run_team_cycle is not None
+
+
 def test_import_orchestrator():
     from novel_team.engine.team_orchestrator import TeamOrchestrator
     assert TeamOrchestrator is not None
