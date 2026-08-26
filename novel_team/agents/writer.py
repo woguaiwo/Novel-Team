@@ -16,7 +16,7 @@ class LeadWriter(BaseAgent):
     def __init__(self, llm, temperature: float = 0.85, max_tokens: int = 7000):
         super().__init__(
             llm=llm,
-            name="主笔作者",
+            name="作家",
             system_prompt=AgentPrompts.LEAD_WRITER,
             temperature=temperature,
             max_tokens=max_tokens,

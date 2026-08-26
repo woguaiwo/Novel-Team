@@ -27,6 +27,9 @@ from novel_team.agents import (
     WorldDesigner,
     StoryDesigner,
     OutlineOrchestrator,
+    AtmospherePolisher,
+    CharacterPolisher,
+    PlotPolisher,
 )
 from novel_team.teams import AuditTeam, DesignTeam, WritingTeam
 
@@ -43,6 +46,9 @@ AGENT_REGISTRY = {
     "world_designer": WorldDesigner,
     "story_designer": StoryDesigner,
     "outline_orchestrator": OutlineOrchestrator,
+    "atmosphere_polisher": AtmospherePolisher,
+    "character_polisher": CharacterPolisher,
+    "plot_polisher": PlotPolisher,
 }
 
 # 各团队的默认成员（config 未指定时使用）。新增角色时在此与 config 中同步。
@@ -54,7 +60,7 @@ DEFAULT_TEAM_MEMBERS = {
         "outline_orchestrator",
         "plot_designer",
     ],
-    "writing": ["writer", "editor", "dialogue_specialist"],
+    "writing": ["writer", "atmosphere_polisher", "character_polisher", "plot_polisher"],
     "audit": ["continuity_checker"],
 }
 

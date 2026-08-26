@@ -17,7 +17,7 @@ class WritingTeam(Team):
     """写作团队：具体写作 / 语言润色 / 篇幅控制 / 语气 / 描述方式。"""
 
     # 润色步骤（顺序执行，可扩展）：新增润色角色时在此追加角色名即可。
-    POLISH_ROLES = ["editor", "dialogue_specialist"]
+    POLISH_ROLES = ["atmosphere_polisher", "character_polisher", "plot_polisher"]
 
     def write(
         self,

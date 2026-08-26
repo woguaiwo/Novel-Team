@@ -52,6 +52,15 @@ def test_import_group_chat():
     assert GroupChat is not None
 
 
+def test_import_polishers():
+    from novel_team.agents import (
+        AtmospherePolisher,
+        CharacterPolisher,
+        PlotPolisher,
+    )
+    assert all([AtmospherePolisher, CharacterPolisher, PlotPolisher])
+
+
 def test_import_orchestrator():
     from novel_team.engine.team_orchestrator import TeamOrchestrator
     assert TeamOrchestrator is not None

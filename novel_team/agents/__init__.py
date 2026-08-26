@@ -9,6 +9,9 @@ from .character_designer import CharacterDesigner
 from .world_designer import WorldDesigner
 from .story_designer import StoryDesigner
 from .outline_orchestrator import OutlineOrchestrator
+from .atmosphere_polisher import AtmospherePolisher
+from .character_polisher import CharacterPolisher
+from .plot_polisher import PlotPolisher
 
 __all__ = [
     "BaseAgent",
@@ -22,4 +25,7 @@ __all__ = [
     "WorldDesigner",
     "StoryDesigner",
     "OutlineOrchestrator",
+    "AtmospherePolisher",
+    "CharacterPolisher",
+    "PlotPolisher",
 ]

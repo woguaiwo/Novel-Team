@@ -11,7 +11,7 @@ backend:
     base_url: "https://api.tokenriver.cn"   # API 域名（不含 /v1/chat/completions）
     # api_key 请填入 config/secrets.yaml 的 backend.api.api_key
     model: "qwen3.7-flash"
-    timeout: 300          # 单次请求超时（秒），长文生成建议放大
+    timeout: 600          # 单次请求超时（秒），长文生成建议放大
     enable_thinking: true # 思考模式（CoT）：默认开启，提升输出质量（思考内容不会写入正文）
     # extra_params: {}    # 可选：透传给 API 的额外请求参数
 
@@ -25,8 +25,8 @@ teams:
     # 设计团队：群聊讨论 → 流水线 → 完整故事大纲
     members: [character_designer, world_designer, story_designer, outline_orchestrator, plot_designer]
   writing:
-    # 写作团队：写作 / 润色 / 篇幅 / 语气 / 描述方式
-    members: [writer, editor, dialogue_specialist]
+    # 写作团队：作家 → 氛围润色师 → 人物润色师 → 情节润色师
+    members: [writer, atmosphere_polisher, character_polisher, plot_polisher]
   audit:
     # 审计团队：审查产品 / 构思 / 语言 / 篇幅
     members: [continuity_checker]
@@ -86,9 +86,22 @@ agents:
     max_tokens: 8000
   # ---- 写作团队 ----
   writer:
-    name: "主笔作者"
+    name: "作家"
     temperature: 0.85
     max_tokens: 16000
+  atmosphere_polisher:
+    name: "氛围润色师"
+    temperature: 0.6
+    max_tokens: 16000
+  character_polisher:
+    name: "人物润色师"
+    temperature: 0.7
+    max_tokens: 16000
+  plot_polisher:
+    name: "情节润色师"
+    temperature: 0.7
+    max_tokens: 16000
+  # ---- 旧写作角色（保留兼容，默认未启用）----
   editor:
     name: "文风编辑"
     temperature: 0.6
