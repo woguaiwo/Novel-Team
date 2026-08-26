@@ -52,6 +52,12 @@ def test_import_group_chat():
     assert GroupChat is not None
 
 
+def test_import_experience():
+    from novel_team.utils.experience import experience_for, load_experience_base
+    assert experience_for is not None
+    assert load_experience_base is not None
+
+
 def test_import_polishers():
     from novel_team.agents import (
         AtmospherePolisher,

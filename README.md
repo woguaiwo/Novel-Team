@@ -184,8 +184,8 @@ Novel-Team/
 | `backend.api.base_url` | API 域名 | `"https://api.tokenriver.cn"` |
 | `backend.api.model` | API 模型 ID | `"qwen3.7-flash"` |
 | `backend.api.enable_thinking` | 是否开启思考模式（CoT） | `true` |
-| `teams.design.members` | 设计团队成员 | `[architect, plot_designer]` |
-| `teams.writing.members` | 写作团队成员 | `[writer, editor, dialogue_specialist]` |
+| `teams.design.members` | 设计团队成员 | `[character_designer, world_designer, story_designer, outline_orchestrator, plot_designer]` |
+| `teams.writing.members` | 写作团队成员 | `[writer, atmosphere_polisher, character_polisher, plot_polisher]` |
 | `teams.audit.members` | 审计团队成员 | `[continuity_checker]` |
 | `teams.max_design_iterations` | 回滚到设计团队的最大次数 | `3` |
 | `teams.max_writing_iterations` | 回滚到写作团队的最大次数 | `3` |
@@ -205,6 +205,12 @@ Novel-Team/
 3. 在 `novel_team/engine/team_orchestrator.py` 的 `AGENT_REGISTRY` 中注册角色名。
 4. 在 `config/novel_config.yaml` 的 `teams.<团队>.members` 中加入该角色名；
    并按需在对应团队（`design_team.py` / `writing_team.py` / `audit_team.py`）的编排方法中接入其 `run()`。
+
+### 经验库（沉淀用户反馈）
+
+用户反馈与写作教训沉淀在 `config/experience_base.yaml`，各智能体在运行时**自动**把
+相关经验注入系统提示词（键 = 智能体名称，`_global` = 通用）。只需编辑该文件即可让
+对应智能体下次运行时遵守新的经验，无需改代码。
 
 ### 更换模型
 

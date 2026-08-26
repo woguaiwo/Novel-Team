@@ -5,6 +5,7 @@
 from abc import ABC, abstractmethod
 from typing import Optional
 from novel_team.engine.base_llm import BaseLLM
+from novel_team.utils.experience import experience_for
 
 
 class BaseAgent(ABC):
@@ -29,13 +30,20 @@ class BaseAgent(ABC):
         self.max_tokens = max_tokens
 
     def ask(self, user_prompt: str) -> str:
-        """向LLM发送请求并获取回复。"""
+        """向LLM发送请求并获取回复（自动注入经验库经验）。"""
         return self.llm.chat(
-            system_prompt=self.system_prompt,
+            system_prompt=self._system_prompt_with_experience(),
             user_prompt=user_prompt,
             temperature=self.temperature,
             max_new_tokens=self.max_tokens,
         )
+
+    def _system_prompt_with_experience(self) -> str:
+        """把经验库中与本智能体相关的经验追加到系统提示词。"""
+        experience = experience_for(self.name)
+        if experience:
+            return self.system_prompt + "\n\n" + experience
+        return self.system_prompt
 
     @abstractmethod
     def run(self, **kwargs) -> str:
